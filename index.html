@@ -84,6 +84,24 @@
   .atalhos button.azul { background: #004d98; box-shadow: 0 2px 6px #004d9840; }
   .atalhos button.azul:hover { background: #003a73; }
   .vazio { color: #6b7280; font-style: italic; text-align: center; padding: 6px; }
+
+  /* ===== Aba Jogadores ===== */
+  .cabecalho-jog { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cabecalho-jog .total { background: #e7f6ec; color: var(--verde-esc); font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
+  .grade-jog { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .card-jog { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--borda); border-radius: 14px; padding: 10px 12px; box-shadow: 0 2px 8px #0f172a0d; transition: transform .12s, box-shadow .12s; }
+  .card-jog:hover { transform: translateY(-2px); box-shadow: 0 6px 16px #0f172a1a; }
+  .card-jog.goleiro { background: linear-gradient(135deg, #fffbeb, #fef3c7); border-color: #fcd34d; }
+  .avatar { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #fff; background: linear-gradient(135deg, #004d98, #a50044); }
+  .card-jog.goleiro .avatar { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  .card-jog .nome-jog { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-jog .nome-jog small { display: block; font-weight: 500; color: #92400e; font-size: 11px; }
+  .card-jog .remover { display: none; background: #fee2e2; color: #b91c1c; width: 26px; height: 26px; padding: 0; margin: 0; border-radius: 50%; font-size: 14px; line-height: 1; box-shadow: none; }
+  .card-jog .remover:hover { background: #fecaca; }
+  body.admin .card-jog .remover { display: block; }
+  .novo-jog { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--borda); }
+  .novo-jog input { margin: 0; flex: 1; }
+  .novo-jog button { margin: 0; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -188,12 +206,14 @@
 <!-- ================= JOGADORES ================= -->
 <div id="abaJogadores" class="pagina">
 <section>
-  <h2>Jogadores</h2>
-  <div id="listaJogadores" style="margin-bottom:10px"></div>
-  <div class="so-admin">
-    <input type="text" id="novoNome" placeholder="Nome do jogador">
-    <button onclick="addJogador()">Adicionar</button>
-    <button class="sec" onclick="removerJogador()">Remover último</button>
+  <div class="cabecalho-jog">
+    <h2 style="margin:0">Jogadores</h2>
+    <span class="total" id="totalJogadores">0 jogadores</span>
+  </div>
+  <div class="grade-jog" id="listaJogadores"></div>
+  <div class="novo-jog so-admin">
+    <input type="text" id="novoNome" placeholder="Nome do novo jogador" onkeydown="if(event.key==='Enter')addJogador()">
+    <button onclick="addJogador()">+ Adicionar</button>
   </div>
 </section>
 </div>
@@ -502,8 +522,19 @@ window.apagarJogo = async function (data) {
 
 // ================= JOGADORES =================
 function mostrarListaJogadores() {
-  document.getElementById('listaJogadores').innerHTML =
-    jogadores.map(n => `<div>${n}${GOLEIROS.includes(n) ? ' ' + LUVA : ''}</div>`).join('') || '<i>Nenhum jogador.</i>';
+  const box = document.getElementById('listaJogadores');
+  document.getElementById('totalJogadores').textContent =
+    jogadores.length + (jogadores.length === 1 ? ' jogador' : ' jogadores');
+  if (!jogadores.length) { box.innerHTML = '<div class="vazio">Nenhum jogador.</div>'; return; }
+  box.innerHTML = jogadores.map((n, i) => {
+    const gol = GOLEIROS.includes(n);
+    const inicial = (n.trim()[0] || '?').toUpperCase();
+    return `<div class="card-jog${gol ? ' goleiro' : ''}">
+      <div class="avatar">${gol ? LUVA : inicial}</div>
+      <div class="nome-jog">${n}${gol ? '<small>Goleiro</small>' : ''}</div>
+      <button class="remover" title="Remover" onclick="removerJogadorEm(${i})">✕</button>
+    </div>`;
+  }).join('');
 }
 
 window.addJogador = async function () {
@@ -515,10 +546,10 @@ window.addJogador = async function () {
   await salvarJogadoresNoBanco();
 };
 
-window.removerJogador = async function () {
+window.removerJogadorEm = async function (i) {
   if (!exigirAdmin()) return;
-  if (jogadores.length && confirm('Remover ' + jogadores[jogadores.length - 1] + '?')) {
-    jogadores.pop();
+  if (jogadores[i] !== undefined && confirm('Remover ' + jogadores[i] + '?')) {
+    jogadores.splice(i, 1);
     await salvarJogadoresNoBanco();
   }
 };
