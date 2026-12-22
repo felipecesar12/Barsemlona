@@ -148,7 +148,7 @@
   <button class="sec" onclick="limparPresenca()">Limpar presença</button>
   <div id="resultadoSorteio" class="times"></div>
   <div id="areaConfirmar" style="display:none">
-    <button class="so-admin" onclick="confirmarSorteio()">Confirmar sorteio</button>
+    <button class="so-admin" onclick="confirmarSorteio()">Confirmar times</button>
   </div>
 </section>
 </div>
@@ -389,26 +389,17 @@ window.sortearTimes = function () {
     `<div class="time"><h3>Time B (${timeB.length})</h3>${lista(timeB)}</div>`;
 };
 
-// Soma 1 jogo para cada jogador sorteado, na data de hoje
+// Guarda os times do dia. O jogo só é somado depois, quando o placar for lançado.
 window.confirmarSorteio = async function () {
   if (!exigirAdmin() || !sorteioAtual) return;
   const data = hojeISO();
-  const nomes = [...sorteioAtual.timeA, ...sorteioAtual.timeB];
   let jogo = jogos.find(j => j.data === data);
   jogo = jogo ? JSON.parse(JSON.stringify(jogo)) : { data, jogadores: [] };
   jogo.timeA = [...sorteioAtual.timeA];
   jogo.timeB = [...sorteioAtual.timeB];
-  nomes.forEach(nome => {
-    let p = jogo.jogadores.find(x => x.nome === nome);
-    if (!p) {
-      p = { nome, jogos: 0, gols: 0, assist: 0, vitorias: 0 };
-      jogo.jogadores.push(p);
-    }
-    if (!p.jogos || p.jogos < 1) p.jogos = 1;
-  });
   await salvarJogoNoBanco(jogo);
   document.getElementById('areaConfirmar').style.display = 'none';
-  alert('Sorteio confirmado: 1 jogo somado para ' + nomes.length + ' jogadores.');
+  alert('Times confirmados. O jogo será somado quando você lançar o placar.');
 };
 
 // ================= DADOS DOS JOGADORES =================
@@ -486,6 +477,17 @@ window.salvarPlacar = async function () {
   const jogo = existente ? JSON.parse(JSON.stringify(existente)) : { data, jogadores: [] };
   jogo.placarA = placarA;
   jogo.placarB = placarB;
+  // soma 1 jogo para cada jogador dos times sorteados (sem somar em dobro)
+  const nomes = [...(jogo.timeA || []), ...(jogo.timeB || [])];
+  jogo.jogadores = jogo.jogadores || [];
+  nomes.forEach(nome => {
+    let p = jogo.jogadores.find(x => x.nome === nome);
+    if (!p) {
+      p = { nome, jogos: 0, gols: 0, assist: 0, vitorias: 0 };
+      jogo.jogadores.push(p);
+    }
+    if (!p.jogos || p.jogos < 1) p.jogos = 1;
+  });
   await salvarJogoNoBanco(jogo);
   document.getElementById('placarA').value = 0;
   document.getElementById('placarB').value = 0;
