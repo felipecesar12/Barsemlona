@@ -155,7 +155,7 @@
   <button id="mRanking" onclick="abrirAba('Ranking')">🏆 Ranking</button>
   <button id="mJogadores" onclick="abrirAba('Jogadores')">👥 Jogadores</button>
   <button id="mCalendario" onclick="abrirAba('Calendario')">📅 Calendário de jogos</button>
-  <button id="mVotacao" onclick="abrirAba('Votacao')">⭐ Votação</button>
+  <button id="mVotacao" onclick="abrirAba('Votacao')">⭐ Craque da rodada</button>
   <div class="admin">
     <button id="btnLogin" onclick="entrar()">🔒 Entrar (admin)</button>
     <button id="btnLogout" onclick="sair()" style="display:none">🔓 Sair (admin)</button>
@@ -269,11 +269,11 @@
 <div id="abaVotacao" class="pagina">
 
 <section class="votacao">
-  <h2>⭐ Votação do craque</h2>
+  <h2>⭐ Quem foi o craque da rodada?</h2>
   <div class="status-voto" id="statusVotacao"></div>
   <div id="areaCraque"></div>
   <div id="areaVotar">
-    <label for="selVotante" style="font-size:13px;color:var(--suave)">Quem é você?</label>
+    <label for="selVotante" style="font-size:13px;color:var(--suave)">Quem é você? Depois dê de 1 a 5 estrelas pra cada jogador. A maior média é o craque da rodada.</label>
     <select id="selVotante" onchange="montarVotos()"></select>
     <div id="listaVotos"></div>
     <button onclick="enviarVotos()">Enviar meus votos</button>
@@ -547,7 +547,7 @@ function montarVotacao() {
   const medias = mediasDoJogo(j.data);
   if (medias.length) {
     const top = medias[0];
-    craque.innerHTML = `<div class="craque"><small>${fechada ? 'Craque da partida' : 'Na frente até agora'}</small>
+    craque.innerHTML = `<div class="craque"><small>${fechada ? 'Craque da rodada' : 'Craque da rodada (parcial)'}</small>
       <div class="nome-craque">⭐ ${top.nome}</div>
       <div class="nota-media">${top.media.toFixed(1)} ★ (${top.votos} votos)</div></div>` +
       medias.map((m, i) => `<div class="linha-voto"><span class="quem">${i + 1}. ${m.nome}</span>
@@ -885,7 +885,7 @@ function atualizarInicio() {
     const m = mediasDoJogo(jv.data)[0];
     if (m && jv.votacaoFechada) {
       document.getElementById('heroPts').textContent +=
-        '  •  Craque do último jogo: ' + m.nome + ' (' + m.media.toFixed(1) + ' ★)';
+        '  •  Craque da rodada: ' + m.nome + ' (' + m.media.toFixed(1) + ' ★)';
     }
   }
 
