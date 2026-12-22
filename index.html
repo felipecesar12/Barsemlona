@@ -85,6 +85,21 @@
   .atalhos button.azul:hover { background: #003a73; }
   .vazio { color: var(--suave); font-style: italic; text-align: center; padding: 6px; }
 
+  /* ===== Votacao (estrelas) ===== */
+  .votacao select { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--card2); color: var(--texto); font-size: 15px; margin-bottom: 12px; color-scheme: dark; }
+  .linha-voto { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+  .linha-voto:last-child { border-bottom: 0; }
+  .linha-voto .quem { font-weight: 600; font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .estrelas { display: flex; gap: 2px; flex-shrink: 0; }
+  .estrela { background: none; box-shadow: none; padding: 0 2px; margin: 0; font-size: 26px; line-height: 1; color: #3f4554; cursor: pointer; }
+  .estrela:hover { background: none; transform: scale(1.15); }
+  .estrela.on { color: var(--ouro); }
+  .craque { text-align: center; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, #3a2f0a, #4d3d08); border: 1px solid #edbb0066; margin-bottom: 12px; }
+  .craque small { display: block; color: var(--suave); text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
+  .craque .nome-craque { font-family: 'Bungee', 'Impact', sans-serif; font-size: 22px; color: var(--ouro); margin: 4px 0; }
+  .nota-media { font-weight: 700; color: var(--ouro); white-space: nowrap; }
+  .status-voto { font-size: 13px; color: var(--suave); margin-bottom: 10px; }
+
   /* ===== Jogo da Semana ===== */
   .jogo-semana h2 { display: flex; align-items: center; justify-content: space-between; }
   .jogo-semana .data-jogo { font-size: 13px; font-weight: 600; color: var(--suave); }
@@ -140,6 +155,7 @@
   <button id="mRanking" onclick="abrirAba('Ranking')">🏆 Ranking</button>
   <button id="mJogadores" onclick="abrirAba('Jogadores')">👥 Jogadores</button>
   <button id="mCalendario" onclick="abrirAba('Calendario')">📅 Calendário de jogos</button>
+  <button id="mVotacao" onclick="abrirAba('Votacao')">⭐ Votação</button>
   <div class="admin">
     <button id="btnLogin" onclick="entrar()">🔒 Entrar (admin)</button>
     <button id="btnLogout" onclick="sair()" style="display:none">🔓 Sair (admin)</button>
@@ -249,6 +265,32 @@
 </section>
 </div>
 
+<!-- ================= VOTAÇÃO ================= -->
+<div id="abaVotacao" class="pagina">
+
+<section class="votacao">
+  <h2>⭐ Votação do craque</h2>
+  <div class="status-voto" id="statusVotacao"></div>
+  <div id="areaCraque"></div>
+  <div id="areaVotar">
+    <label for="selVotante" style="font-size:13px;color:var(--suave)">Quem é você?</label>
+    <select id="selVotante" onchange="montarVotos()"></select>
+    <div id="listaVotos"></div>
+    <button onclick="enviarVotos()">Enviar meus votos</button>
+  </div>
+  <div class="so-admin" style="margin-top:14px;border-top:1px dashed var(--borda);padding-top:12px">
+    <button class="sec" onclick="alternarVotacao()" id="btnAlternarVotacao">Fechar votação</button>
+    <button class="sec" onclick="apagarTodosVotos()">Apagar todos os votos do jogo</button>
+  </div>
+</section>
+
+<section class="so-admin">
+  <h2>Votos recebidos</h2>
+  <div id="listaVotantes"></div>
+</section>
+
+</div>
+
 <!-- ================= CALENDÁRIO ================= -->
 <div id="abaCalendario" class="pagina">
 
@@ -280,7 +322,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot }
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -309,7 +351,7 @@ const PTS_ASSIST = 1;
 // goleiros fixos, pelo nome
 const GOLEIROS = ['Jogador 1', 'Jogador 2'];
 const LUVA = '🧤';
-const ABAS = ['Inicio', 'Sorteio', 'Dados', 'Ranking', 'Jogadores', 'Calendario'];
+const ABAS = ['Inicio', 'Sorteio', 'Dados', 'Ranking', 'Jogadores', 'Calendario', 'Votacao'];
 
 let jogadores = [];   // lista de nomes (vem do banco)
 let jogos = [];       // lista de jogos (vem do banco)
@@ -365,6 +407,166 @@ onSnapshot(collection(db, 'jogos'), snap => {
   atualizar();
   montarForm();
 });
+
+// votos: um documento por votante e por jogo, id = AAAA-MM-DD_nome
+let votos = [];
+onSnapshot(collection(db, 'votos'), snap => {
+  votos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  montarVotacao();
+  atualizarInicio();
+});
+
+// ================= VOTACAO (estrelas) =================
+// O jogo em votacao e o mais recente que tem placar lancado e times.
+function jogoEmVotacao() {
+  return jogos.filter(j => j.placarA !== undefined && j.timeA && j.timeB)
+    .sort((a, b) => b.data.localeCompare(a.data))[0] || null;
+}
+
+function idVoto(data, votante) {
+  return data + '_' + votante.replace(/[\/\s]+/g, '_');
+}
+
+function mediasDoJogo(data) {
+  const soma = {}, qtd = {};
+  votos.filter(v => v.data === data).forEach(v => {
+    Object.entries(v.notas || {}).forEach(([nome, nota]) => {
+      if (nome === v.votante) return;           // ninguem vota em si mesmo
+      if (!(nota >= 1 && nota <= 5)) return;
+      soma[nome] = (soma[nome] || 0) + nota;
+      qtd[nome] = (qtd[nome] || 0) + 1;
+    });
+  });
+  return Object.keys(soma).map(nome => ({ nome, media: soma[nome] / qtd[nome], votos: qtd[nome] }))
+    .sort((a, b) => b.media - a.media || b.votos - a.votos);
+}
+
+function estrelasHtml(nota, onclickFn) {
+  let h = '';
+  for (let n = 1; n <= 5; n++) {
+    h += `<button class="estrela${n <= nota ? ' on' : ''}" onclick="${onclickFn}(${n})">★</button>`;
+  }
+  return h;
+}
+
+let notasTemp = {};      // notas que a pessoa esta escolhendo na tela
+
+window.montarVotos = function () {
+  const j = jogoEmVotacao();
+  const quem = document.getElementById('selVotante').value;
+  const box = document.getElementById('listaVotos');
+  if (!j || !quem) { box.innerHTML = ''; return; }
+  const jogaram = [...j.timeA, ...j.timeB];
+  // carrega o voto que essa pessoa ja deu (se houver)
+  const jaVotou = votos.find(v => v.id === idVoto(j.data, quem));
+  notasTemp = jaVotou ? { ...jaVotou.notas } : {};
+  desenharLinhasVoto(jogaram, quem);
+};
+
+function desenharLinhasVoto(jogaram, quem) {
+  const box = document.getElementById('listaVotos');
+  box.innerHTML = jogaram.filter(n => n !== quem).map(n => `
+    <div class="linha-voto">
+      <span class="quem">${n}${GOLEIROS.includes(n) ? ' ' + LUVA : ''}</span>
+      <span class="estrelas">${[1, 2, 3, 4, 5].map(k =>
+        `<button class="estrela${(notasTemp[n] || 0) >= k ? ' on' : ''}" onclick="dar('${n.replace(/'/g, "\\'")}', ${k})">★</button>`).join('')}</span>
+    </div>`).join('');
+}
+
+window.dar = function (nome, nota) {
+  notasTemp[nome] = nota;
+  const j = jogoEmVotacao();
+  if (!j) return;
+  desenharLinhasVoto([...j.timeA, ...j.timeB], document.getElementById('selVotante').value);
+};
+
+window.enviarVotos = async function () {
+  const j = jogoEmVotacao();
+  const quem = document.getElementById('selVotante').value;
+  if (!j || !quem) { alert('Escolha quem é você.'); return; }
+  if (j.votacaoFechada) { alert('A votação está fechada.'); return; }
+  const notas = {};
+  Object.entries(notasTemp).forEach(([n, v]) => { if (n !== quem && v >= 1 && v <= 5) notas[n] = v; });
+  if (!Object.keys(notas).length) { alert('Dê estrelas pra pelo menos um jogador.'); return; }
+  try {
+    await setDoc(doc(db, 'votos', idVoto(j.data, quem)), { data: j.data, votante: quem, notas });
+    alert('Votos enviados! Você pode voltar e trocar enquanto a votação estiver aberta.');
+  } catch (e) { alert('Não consegui enviar: ' + e.message); }
+};
+
+window.alternarVotacao = async function () {
+  if (!exigirAdmin()) return;
+  const j = jogoEmVotacao();
+  if (!j) return;
+  const jogo = JSON.parse(JSON.stringify(j));
+  jogo.votacaoFechada = !jogo.votacaoFechada;
+  await salvarJogoNoBanco(jogo);
+};
+
+window.apagarTodosVotos = async function () {
+  if (!exigirAdmin()) return;
+  const j = jogoEmVotacao();
+  if (!j) return;
+  if (!confirm('Apagar todos os votos do jogo de ' + formatarData(j.data) + '?')) return;
+  for (const v of votos.filter(x => x.data === j.data)) {
+    await deleteDoc(doc(db, 'votos', v.id));
+  }
+};
+
+window.apagarVoto = async function (id) {
+  if (!exigirAdmin()) return;
+  if (confirm('Apagar esse voto?')) await deleteDoc(doc(db, 'votos', id));
+};
+
+function montarVotacao() {
+  const j = jogoEmVotacao();
+  const status = document.getElementById('statusVotacao');
+  const areaVotar = document.getElementById('areaVotar');
+  const craque = document.getElementById('areaCraque');
+  const sel = document.getElementById('selVotante');
+  const btn = document.getElementById('btnAlternarVotacao');
+  if (!j) {
+    status.textContent = 'Ainda não há jogo com placar para votar.';
+    areaVotar.style.display = 'none';
+    craque.innerHTML = '';
+    return;
+  }
+  const fechada = !!j.votacaoFechada;
+  status.textContent = 'Jogo de ' + formatarData(j.data) + ' • ' + j.placarA + ' x ' + j.placarB +
+    (fechada ? ' • votação fechada' : ' • votação aberta');
+  if (btn) btn.textContent = fechada ? 'Reabrir votação' : 'Fechar votação';
+  areaVotar.style.display = fechada ? 'none' : 'block';
+
+  // lista de quem pode votar: quem jogou
+  const jogaram = [...j.timeA, ...j.timeB];
+  const atual = sel.value;
+  sel.innerHTML = '<option value="">Escolha seu nome...</option>' +
+    jogaram.map(n => `<option value="${n}"${n === atual ? ' selected' : ''}>${n}</option>`).join('');
+
+  // craque + ranking de notas
+  const medias = mediasDoJogo(j.data);
+  if (medias.length) {
+    const top = medias[0];
+    craque.innerHTML = `<div class="craque"><small>${fechada ? 'Craque da partida' : 'Na frente até agora'}</small>
+      <div class="nome-craque">⭐ ${top.nome}</div>
+      <div class="nota-media">${top.media.toFixed(1)} ★ (${top.votos} votos)</div></div>` +
+      medias.map((m, i) => `<div class="linha-voto"><span class="quem">${i + 1}. ${m.nome}</span>
+        <span class="nota-media">${m.media.toFixed(1)} ★ <small style="color:var(--suave)">(${m.votos})</small></span></div>`).join('');
+  } else {
+    craque.innerHTML = '<div class="vazio">Nenhum voto ainda.</div>';
+  }
+
+  // admin: quem ja votou
+  const lv = document.getElementById('listaVotantes');
+  if (lv) {
+    const doJogo = votos.filter(v => v.data === j.data);
+    lv.innerHTML = doJogo.length
+      ? doJogo.map(v => `<div class="linha-voto"><span class="quem">${v.votante}</span>
+          <button class="sec" style="margin:0" onclick="apagarVoto('${v.id}')">Apagar</button></div>`).join('')
+      : '<div class="vazio">Ninguém votou ainda.</div>';
+  }
+  if (sel.value) montarVotos();
+}
 
 async function salvarJogadoresNoBanco() {
   await setDoc(doc(db, 'config', 'jogadores'), { lista: jogadores });
@@ -677,6 +879,16 @@ function atualizarInicio() {
     document.getElementById('heroPts').textContent = 'Sem jogos nessa semana';
   }
 
+  // craque do ultimo jogo com votacao encerrada
+  const jv = jogoEmVotacao();
+  if (jv) {
+    const m = mediasDoJogo(jv.data)[0];
+    if (m && jv.votacaoFechada) {
+      document.getElementById('heroPts').textContent +=
+        '  •  Craque do último jogo: ' + m.nome + ' (' + m.media.toFixed(1) + ' ★)';
+    }
+  }
+
   const comPlacar = jogos.filter(j => j.placarA !== undefined)
     .sort((a, b) => b.data.localeCompare(a.data));
   const box = document.getElementById('ultimoJogo');
@@ -750,6 +962,7 @@ window.mostrarDia = function mostrarDia() {
 
 document.getElementById('data').value = hojeISO();
 document.getElementById('dataPlacar').value = hojeISO();
+window.salvarVotoDummy = null;
 </script>
 
 </body>
