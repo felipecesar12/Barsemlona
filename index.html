@@ -102,6 +102,23 @@
   .novo-jog { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--borda); }
   .novo-jog input { margin: 0; flex: 1; }
   .novo-jog button { margin: 0; white-space: nowrap; }
+
+  /* ===== Tabela de dados moderna ===== */
+  .tabela-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--borda); margin-bottom: 8px; }
+  .tabela-dados { border-collapse: separate; border-spacing: 0; min-width: 520px; }
+  .tabela-dados thead th { position: sticky; top: 0; background: linear-gradient(135deg, #004d98, #a50044); color: #fff; padding: 10px 4px; font-size: 11px; border: 0; }
+  .tabela-dados thead th:first-child { text-align: left; padding-left: 12px; border-top-left-radius: 13px; }
+  .tabela-dados thead th:last-child { border-top-right-radius: 13px; }
+  .tabela-dados tbody td { padding: 6px 4px; }
+  .tabela-dados tbody td:first-child { padding-left: 12px; font-weight: 600; }
+  .tabela-dados tbody tr:nth-child(even) { background: #f8fafc; }
+  .tabela-dados input[type=number] { width: 46px; background: #fff; transition: box-shadow .15s; }
+  .tabela-dados input[type=number]:focus { box-shadow: 0 0 0 3px #16a34a33; }
+  .tabela-dados input[type=number]:disabled { background: transparent; border-color: transparent; color: var(--texto); font-weight: 600; }
+  .tabela-dados th.v, .tabela-dados td.v { background: #f0fdf4; }
+  .tabela-dados th.e, .tabela-dados td.e { background: #fffbeb; }
+  .tabela-dados th.d, .tabela-dados td.d { background: #fef2f2; }
+  .tabela-dados thead th.v, .tabela-dados thead th.e, .tabela-dados thead th.d { background: linear-gradient(135deg, #004d98, #a50044); }
 </style>
 </head>
 <body>
@@ -177,10 +194,12 @@
   <h2>Dados dos jogadores</h2>
   <div class="aviso" id="avisoDados">Somente o administrador pode lançar dados. Aqui você só visualiza.</div>
   <input type="date" id="data" onchange="montarForm()">
-  <table id="tabelaJogo">
-    <thead><tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th>Vitórias</th></tr></thead>
+  <div class="tabela-wrap">
+  <table id="tabelaJogo" class="tabela-dados">
+    <thead><tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th class="v">Vit.</th><th class="e">Emp.</th><th class="d">Der.</th></tr></thead>
     <tbody></tbody>
   </table>
+  </div>
   <button class="so-admin" onclick="salvarJogo()">Salvar</button>
   <button class="so-admin sec" onclick="limparDados()">Limpar dados desta data</button>
 </section>
@@ -197,7 +216,7 @@
   </div>
   <div id="destaque" class="destaque"></div>
   <table id="tabelaRank">
-    <thead><tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th>Vitórias</th><th>Pts</th></tr></thead>
+    <thead><tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th>Vit.</th><th>Emp.</th><th>Der.</th><th>Pts</th></tr></thead>
     <tbody></tbody>
   </table>
 </section>
@@ -440,12 +459,16 @@ function montarForm() {
     const vg = p ? (p.gols || 0) : 0;
     const va = p ? (p.assist || 0) : 0;
     const vv = p ? (p.vitorias || 0) : 0;
+    const ve = p ? (p.empates || 0) : 0;
+    const vd = p ? (p.derrotas || 0) : 0;
     tb.innerHTML += `<tr>
       <td>${nome}</td>
       <td><input type="number" min="0" value="${vj}" id="j${i}" ${dis}></td>
       <td><input type="number" min="0" value="${vg}" id="g${i}" ${dis}></td>
       <td><input type="number" min="0" value="${va}" id="a${i}" ${dis}></td>
-      <td><input type="number" min="0" value="${vv}" id="v${i}" ${dis}></td>
+      <td class="v"><input type="number" min="0" value="${vv}" id="v${i}" ${dis}></td>
+      <td class="e"><input type="number" min="0" value="${ve}" id="e${i}" ${dis}></td>
+      <td class="d"><input type="number" min="0" value="${vd}" id="d${i}" ${dis}></td>
     </tr>`;
   });
 }
@@ -462,8 +485,10 @@ window.salvarJogo = async function () {
     const gols = parseInt(document.getElementById('g' + i).value) || 0;
     const assist = parseInt(document.getElementById('a' + i).value) || 0;
     const vit = parseInt(document.getElementById('v' + i).value) || 0;
-    if (jg > 0 || gols > 0 || assist > 0 || vit > 0) {
-      lista.push({ nome, jogos: jg, gols, assist, vitorias: vit });
+    const emp = parseInt(document.getElementById('e' + i).value) || 0;
+    const der = parseInt(document.getElementById('d' + i).value) || 0;
+    if (jg > 0 || gols > 0 || assist > 0 || vit > 0 || emp > 0 || der > 0) {
+      lista.push({ nome, jogos: jg, gols, assist, vitorias: vit, empates: emp, derrotas: der });
     }
   });
   if (lista.length === 0) { alert('Preencha os jogos de quem jogou.'); return; }
@@ -497,17 +522,24 @@ window.salvarPlacar = async function () {
   const jogo = existente ? JSON.parse(JSON.stringify(existente)) : { data, jogadores: [] };
   jogo.placarA = placarA;
   jogo.placarB = placarB;
-  // soma 1 jogo para cada jogador dos times sorteados (sem somar em dobro)
-  const nomes = [...(jogo.timeA || []), ...(jogo.timeB || [])];
+  // soma 1 jogo e calcula vitória/empate/derrota para quem está nos times (sem somar em dobro)
   jogo.jogadores = jogo.jogadores || [];
-  nomes.forEach(nome => {
-    let p = jogo.jogadores.find(x => x.nome === nome);
-    if (!p) {
-      p = { nome, jogos: 0, gols: 0, assist: 0, vitorias: 0 };
-      jogo.jogadores.push(p);
-    }
-    if (!p.jogos || p.jogos < 1) p.jogos = 1;
-  });
+  const aplicar = (lista, resultado) => {
+    (lista || []).forEach(nome => {
+      let p = jogo.jogadores.find(x => x.nome === nome);
+      if (!p) {
+        p = { nome, jogos: 0, gols: 0, assist: 0, vitorias: 0, empates: 0, derrotas: 0 };
+        jogo.jogadores.push(p);
+      }
+      p.jogos = 1;
+      p.vitorias = resultado === 'v' ? 1 : 0;
+      p.empates = resultado === 'e' ? 1 : 0;
+      p.derrotas = resultado === 'd' ? 1 : 0;
+    });
+  };
+  if (placarA > placarB) { aplicar(jogo.timeA, 'v'); aplicar(jogo.timeB, 'd'); }
+  else if (placarB > placarA) { aplicar(jogo.timeB, 'v'); aplicar(jogo.timeA, 'd'); }
+  else { aplicar(jogo.timeA, 'e'); aplicar(jogo.timeB, 'e'); }
   await salvarJogoNoBanco(jogo);
   document.getElementById('placarA').value = 0;
   document.getElementById('placarB').value = 0;
@@ -584,7 +616,9 @@ function calcularRanking(per) {
   const stats = {};
   jogos.filter(j => dentroDoPeriodo(j.data, per)).forEach(j => {
     (j.jogadores || []).forEach(p => {
-      if (!stats[p.nome]) stats[p.nome] = { jogos: 0, gols: 0, assist: 0, vit: 0 };
+      if (!stats[p.nome]) stats[p.nome] = { jogos: 0, gols: 0, assist: 0, vit: 0, emp: 0, der: 0 };
+      stats[p.nome].emp += p.empates || 0;
+      stats[p.nome].der += p.derrotas || 0;
       stats[p.nome].jogos += (p.jogos !== undefined) ? p.jogos : 1;
       stats[p.nome].gols += p.gols;
       stats[p.nome].assist += p.assist;
@@ -633,7 +667,7 @@ function atualizar() {
   const tb = document.querySelector('#tabelaRank tbody');
   tb.innerHTML = '';
   rank.forEach(r => {
-    tb.innerHTML += `<tr><td>${r.nome}</td><td>${r.jogos}</td><td>${r.gols}</td><td>${r.assist}</td><td>${r.vit}</td><td><b>${r.pts}</b></td></tr>`;
+    tb.innerHTML += `<tr><td>${r.nome}</td><td>${r.jogos}</td><td>${r.gols}</td><td>${r.assist}</td><td>${r.vit}</td><td>${r.emp}</td><td>${r.der}</td><td><b>${r.pts}</b></td></tr>`;
   });
   document.getElementById('destaque').textContent =
     rank.length ? '🏆 Destaque: ' + rank[0].nome + ' (' + rank[0].pts + ' pts)' : 'Sem jogos nesse período';
