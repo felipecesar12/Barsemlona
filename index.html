@@ -100,6 +100,13 @@
   .nota-media { font-weight: 700; color: var(--ouro); white-space: nowrap; }
   .status-voto { font-size: 13px; color: var(--suave); margin-bottom: 10px; }
 
+  /* ===== Craque da rodada (tela inicial) ===== */
+  .cartao-craque { background: linear-gradient(135deg, #3a2f0a, #5a4608); border: 1px solid #edbb0088; border-radius: 16px; padding: 18px; margin-bottom: 16px; text-align: center; box-shadow: 0 4px 14px #0006; }
+  .cartao-craque small { display: block; color: #f3dc8a; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+  .cartao-craque .nome-craque { font-family: 'Bungee', 'Impact', sans-serif; font-size: 30px; color: var(--ouro); margin: 6px 0; }
+  .cartao-craque .estrelas-craque { font-size: 24px; color: var(--ouro); letter-spacing: 2px; }
+  .cartao-craque .nota-craque { font-size: 15px; color: #f3dc8a; margin-top: 4px; }
+
   /* ===== Jogo da Semana ===== */
   .jogo-semana h2 { display: flex; align-items: center; justify-content: space-between; }
   .jogo-semana .data-jogo { font-size: 13px; font-weight: 600; color: var(--suave); }
@@ -173,6 +180,8 @@
     <div class="nome" id="heroNome">-</div>
     <div class="pts" id="heroPts"></div>
   </div>
+
+  <div class="cartao-craque" id="cartaoCraque" style="display:none"></div>
 
   <section class="jogo-semana">
     <h2>📅 Jogo da Semana <span class="data-jogo" id="dataJogoSemana"></span></h2>
@@ -500,7 +509,10 @@ window.alternarVotacao = async function () {
   if (!j) return;
   const jogo = JSON.parse(JSON.stringify(j));
   jogo.votacaoFechada = !jogo.votacaoFechada;
-  await salvarJogoNoBanco(jogo);
+  try {
+    await salvarJogoNoBanco(jogo);
+    alert(jogo.votacaoFechada ? 'Votação fechada.' : 'Votação reaberta.');
+  } catch (e) { alert('Não consegui alterar a votação: ' + e.message); }
 };
 
 window.apagarTodosVotos = async function () {
@@ -879,14 +891,20 @@ function atualizarInicio() {
     document.getElementById('heroPts').textContent = 'Sem jogos nessa semana';
   }
 
-  // craque do ultimo jogo com votacao encerrada
+  // cartao do craque da rodada (parcial enquanto a votacao esta aberta)
+  const cc = document.getElementById('cartaoCraque');
   const jv = jogoEmVotacao();
-  if (jv) {
-    const m = mediasDoJogo(jv.data)[0];
-    if (m && jv.votacaoFechada) {
-      document.getElementById('heroPts').textContent +=
-        '  •  Craque da rodada: ' + m.nome + ' (' + m.media.toFixed(1) + ' ★)';
-    }
+  const mc = jv ? mediasDoJogo(jv.data)[0] : null;
+  if (jv && mc) {
+    const cheias = Math.round(mc.media);
+    cc.style.display = 'block';
+    cc.innerHTML = `<small>⭐ Craque da rodada • Votação popular${jv.votacaoFechada ? '' : ' (parcial)'} • ${formatarData(jv.data)}</small>
+      <div class="nome-craque">${mc.nome}</div>
+      <div class="estrelas-craque">${'★'.repeat(cheias)}${'☆'.repeat(5 - cheias)}</div>
+      <div class="nota-craque">${mc.media.toFixed(1)} de média • ${mc.votos} ${mc.votos === 1 ? 'voto' : 'votos'}</div>`;
+  } else {
+    cc.style.display = 'none';
+    cc.innerHTML = '';
   }
 
   const comPlacar = jogos.filter(j => j.placarA !== undefined)
