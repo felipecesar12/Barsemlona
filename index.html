@@ -85,6 +85,13 @@
   .atalhos button.azul:hover { background: #003a73; }
   .vazio { color: #6b7280; font-style: italic; text-align: center; padding: 6px; }
 
+  /* ===== Jogo da Semana ===== */
+  .jogo-semana h2 { display: flex; align-items: center; justify-content: space-between; }
+  .jogo-semana .data-jogo { font-size: 13px; font-weight: 600; color: #6b7280; }
+  .jogo-semana .placar-jogo { text-align: center; font-size: 26px; font-weight: 800; margin: 4px 0 12px; }
+  .jogo-semana .times { margin-top: 0; }
+  .jogo-semana .time h3 { display: flex; justify-content: space-between; }
+
   /* ===== Aba Jogadores ===== */
   .cabecalho-jog { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .cabecalho-jog .total { background: #e7f6ec; color: var(--verde-esc); font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
@@ -150,6 +157,11 @@
     <div class="nome" id="heroNome">-</div>
     <div class="pts" id="heroPts"></div>
   </div>
+
+  <section class="jogo-semana">
+    <h2>📅 Jogo da Semana <span class="data-jogo" id="dataJogoSemana"></span></h2>
+    <div id="jogoSemana"></div>
+  </section>
 
   <section class="ultimo">
     <h2>Último jogo</h2>
@@ -631,7 +643,30 @@ function calcularRanking(per) {
   })).sort((a, b) => b.pts - a.pts);
 }
 
+function atualizarJogoSemana() {
+  const box = document.getElementById('jogoSemana');
+  const dataEl = document.getElementById('dataJogoSemana');
+  // jogo mais recente que tem times sorteados (hoje ou depois de hoje tem prioridade)
+  const comTimes = jogos.filter(j => j.timeA && j.timeB && (j.timeA.length || j.timeB.length))
+    .sort((a, b) => b.data.localeCompare(a.data));
+  if (!comTimes.length) {
+    dataEl.textContent = '';
+    box.innerHTML = '<div class="vazio">Os times ainda não foram sorteados.</div>';
+    return;
+  }
+  const j = comTimes[0];
+  dataEl.textContent = formatarData(j.data);
+  const lista = t => t.map(n => `<div>${n}${GOLEIROS.includes(n) ? ' ' + LUVA + ' (goleiro)' : ''}</div>`).join('');
+  const placar = (j.placarA !== undefined)
+    ? `<div class="placar-jogo">${j.placarA} x ${j.placarB}</div>` : '';
+  box.innerHTML = placar + `<div class="times">
+    <div class="time"><h3>Time A <span>${j.timeA.length}</span></h3>${lista(j.timeA)}</div>
+    <div class="time"><h3>Time B <span>${j.timeB.length}</span></h3>${lista(j.timeB)}</div>
+  </div>`;
+}
+
 function atualizarInicio() {
+  atualizarJogoSemana();
   const semana = calcularRanking('semana');
   if (semana.length && semana[0].pts > 0) {
     document.getElementById('heroNome').textContent = '🏆 ' + semana[0].nome;
